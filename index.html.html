@@ -1,0 +1,657 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>酸化還元反応シミュレーター</title><style>body{font-family:system-ui,sans-serif;background:#f1f5f9;color:#172334;margin:0;padding:15px}main{max-width:1000px;margin:auto}h1{font-size:1.5rem}section{background:white;border-radius:14px;padding:15px;margin:12px 0;box-shadow:0 2px 8px #0001}button,select{font:inherit;padding:9px;border-radius:8px;border:1px solid #aab6c5;background:white}button{cursor:pointer}button.active,#play{background:#1765c1;color:white}.tabs{display:flex;flex-wrap:wrap;gap:8px}svg{width:100%;height:auto;background:#f8fbff;border-radius:10px}#caption{font-size:1.1rem;font-weight:650;min-height:3em}#equation[hidden]{display:none}#equation{font-size:1.3rem;font-weight:bold;color:#15559c}#note{color:#475569}.ox-switch{font-weight:650;background:#e8f2ff;border:1px solid #a4c6ee;border-radius:9px;padding:8px 12px}.ox-switch input{width:19px;height:19px;accent-color:#1765c1}label{display:inline-flex;align-items:center;gap:5px;margin-right:12px}.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.legend{font-size:.9rem;color:#475569}#status{color:#0c6b45;font-weight:600} @media(max-width:550px){h1{font-size:1.2rem}section{padding:10px}}
+.display-panel{border:1px solid #cbd5e1;background:#f8fbff;border-radius:13px;padding:12px;margin:10px 0 14px;min-width:0}
+.display-panel legend{font-weight:750;color:#334155;padding:0 8px}
+.switch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.display-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;cursor:pointer;border:1px solid #cbd5e1;background:#fff;border-radius:11px;padding:12px;margin:0;transition:background .15s,border-color .15s}
+.display-item:has(input:checked){background:#eaf3ff;border-color:#7aa9df}
+.display-item:focus-within{outline:3px solid #93c5fd;outline-offset:2px}
+.display-item input{position:absolute;width:1px;height:1px;opacity:0}
+.display-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.display-copy strong{font-size:.96rem;color:#172334}
+.display-copy small{font-size:.76rem;color:#526277;line-height:1.4}
+.toggle{flex:none;width:43px;height:25px;border-radius:20px;background:#94a3b8;position:relative;transition:background .15s}
+.toggle:before{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.display-item input:checked~.toggle{background:#1765c1}
+.display-item input:checked~.toggle:before{transform:translateX(18px)}
+@media(max-width:650px){.switch-grid{grid-template-columns:1fr;gap:7px}.display-item{padding:9px 12px}.display-copy{flex-direction:row;align-items:baseline;gap:9px;flex-wrap:wrap}}
+
+/* Compact, single-screen teaching layout (desktop); naturally scrolls on small devices. */
+*{box-sizing:border-box}
+body{padding:8px 12px;font-size:14px}
+main{max-width:1160px}
+h1{font-size:1.25rem;margin:0 0 3px}
+main>p{margin:0 0 6px;font-size:.88rem;color:#475569}
+section{margin:6px 0;padding:9px 12px;border-radius:11px}
+.tabs{gap:5px}
+.tabs button{padding:5px 9px;font-size:.84rem;line-height:1.25}
+section>p{margin:6px 0}
+select{padding:5px 7px;font-size:.9rem}
+.display-panel{padding:5px 8px;margin:5px 0 7px;border-radius:9px}
+.display-panel legend{font-size:.86rem}
+.switch-grid{gap:7px}
+.display-item{padding:6px 9px;border-radius:8px;min-height:40px}
+.display-copy strong{font-size:.86rem}
+.display-copy small{font-size:.7rem}
+.toggle{width:38px;height:22px}
+.toggle:before{width:16px;height:16px}
+.display-item input:checked~.toggle:before{transform:translateX(16px)}
+.controls{gap:7px}
+.controls button{padding:6px 10px;font-size:.87rem}
+#equation{font-size:clamp(1.55rem,2.4vw,2.1rem);line-height:1.35;margin:2px 0 3px;letter-spacing:.01em;overflow-wrap:anywhere}
+svg{display:block;width:100%;height:auto;max-height:40vh;min-height:200px;object-fit:contain}
+#caption{font-size:.94rem;min-height:0;margin:6px 0 3px}
+#note{font-size:.8rem;margin:3px 0;line-height:1.35}
+.study-section{padding:8px 12px}
+.study-section p{margin:5px 0;font-size:.85rem}
+.study-section .legend{font-size:.72rem;line-height:1.3}
+.study-section button{padding:5px 8px;font-size:.84rem}
+@media(min-width:850px) and (min-height:760px){svg{max-height:42vh}}
+@media(max-width:650px){body{padding:7px}.switch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.display-item{padding:6px;gap:5px}.display-copy small{display:none}.toggle{width:32px;height:20px}.toggle:before{width:14px;height:14px}.display-item input:checked~.toggle:before{transform:translateX(12px)}svg{min-height:0;max-height:none}#equation{font-size:1.5rem}}
+@media(max-width:400px){.switch-grid{grid-template-columns:1fr}.display-copy small{display:block}}
+
+/* Two-column classroom layout: controls and question left, large reaction model right. */
+main{max-width:1440px}
+.workspace{display:grid;grid-template-columns:minmax(270px,315px) minmax(0,1fr);gap:12px;align-items:stretch}
+.sidebar{display:flex;flex-direction:column;gap:10px;min-width:0}
+.workspace section{margin:0;min-width:0}
+.control-panel{display:flex;flex-direction:column;gap:9px}
+.control-panel h2,.animation-panel h2,.study-section h2{font-size:.98rem;margin:0;color:#334155}
+.control-panel .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.control-panel .tabs button{font-size:.79rem;padding:8px 5px;min-height:37px;white-space:normal}
+.control-panel .display-panel{margin:0;padding:8px}
+.control-panel .switch-grid{display:flex;flex-direction:column;gap:6px}
+.control-panel .display-item{min-height:39px}
+.control-panel .display-copy small{display:none}
+.control-panel .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.control-panel .controls button{min-height:38px;padding:6px 4px}
+.control-panel #status{grid-column:1/-1;text-align:center}
+.study-section{margin-top:auto!important}
+.study-section h2{margin-bottom:7px}
+.study-section .legend{font-size:.72rem;line-height:1.4}
+.animation-panel{display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
+.animation-panel #equation{font-size:clamp(1.6rem,2.4vw,2.35rem);text-align:center;line-height:1.4}
+.animation-panel svg{width:100%;height:auto;max-height:none;min-height:0;aspect-ratio:900/365;object-fit:contain}
+.animation-panel #caption{font-size:1rem}
+.animation-panel #note{font-size:.83rem}
+@media(min-width:900px) and (min-height:700px){.workspace{min-height:calc(100vh - 86px)}.animation-panel{justify-content:center}}
+@media(max-width:780px){.workspace{display:flex;flex-direction:column}.sidebar{display:contents}.control-panel{order:0}.animation-panel{order:1}.study-section{order:2}.control-panel .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.control-panel .switch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.control-panel .controls{display:flex;flex-wrap:wrap}.animation-panel svg{aspect-ratio:900/365}.study-section{margin-top:0!important}}
+@media(max-width:480px){.control-panel .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.control-panel .switch-grid{grid-template-columns:1fr}.control-panel .display-copy small{display:block}.animation-panel #equation{font-size:1.35rem}}
+
+/* Refined classroom UI */
+:root{color-scheme:light}
+body{background:#eaf0f7;color:#18283b;padding:12px;font-size:14px}
+main{max-width:1450px}
+h1{font-size:1.38rem;letter-spacing:.01em;color:#163e70;margin:0 0 5px}
+main>p{font-size:.86rem;margin:0 0 10px;color:#56677c}
+.workspace{grid-template-columns:minmax(270px,310px) minmax(0,1fr);gap:14px;align-items:stretch}
+.workspace section{border:1px solid #dce5ef;box-shadow:0 3px 12px #183c6310;border-radius:15px;padding:13px 14px}
+.sidebar{gap:12px}
+.control-panel{gap:10px}
+.control-panel h2,.animation-panel h2,.study-section h2{font-size:1rem;color:#173e68;font-weight:750}
+.control-panel .tabs{gap:7px}
+.control-panel .tabs button{min-height:40px;padding:7px 6px;border-color:#cbd8e6;background:#f7faff;color:#25435e;font-weight:600;line-height:1.35}
+.control-panel .tabs button.active{background:#1765c1;color:white;border-color:#1765c1;box-shadow:0 2px 6px #1765c126}
+.control-panel .display-panel{background:#f6f9fd;border-color:#d7e2ee;border-radius:10px;padding:9px}
+.control-panel .display-item{min-height:43px;border-radius:9px;padding:8px 10px}
+.control-panel .display-copy strong{font-size:.88rem}
+.control-panel .controls{gap:7px}
+.control-panel .controls button{min-height:42px;font-size:.84rem;font-weight:650;border-color:#cbd8e6}
+.control-panel #play{background:#1765c1;color:white;border-color:#1765c1}
+.control-panel #status{font-size:.84rem;color:#1765c1;background:#eef5ff;border-radius:7px;padding:4px}
+.study-section{background:#fbfdff}
+.study-section #question{font-weight:600;font-size:.88rem;line-height:1.55}
+.study-section #answer{padding:8px;background:#eaf6ef;border-radius:8px;line-height:1.55}
+.study-section .legend{margin-top:9px;padding-top:9px;border-top:1px solid #e2e8f0;color:#657487;font-size:.69rem}
+.animation-panel{gap:9px;padding:15px 18px!important}
+.animation-panel h2{border-bottom:1px solid #e6edf5;padding-bottom:8px}
+.animation-panel #equation{font-size:clamp(1.55rem,2.55vw,2.45rem);line-height:1.45;color:#1355a1;overflow-wrap:anywhere}
+.animation-panel svg{background:#f7faff;border:1px solid #e1eaf4;border-radius:12px;aspect-ratio:900/365;max-height:min(52vh,530px);min-height:0}
+.animation-panel #caption{font-size:1.04rem;line-height:1.5;color:#1c3858;margin:0}
+.animation-panel #note{font-size:.83rem;line-height:1.5;color:#54677c;margin:0}
+button:focus-visible,.display-item:focus-within{outline:3px solid #83b9f4;outline-offset:2px}
+@media(min-width:900px) and (min-height:720px){.workspace{min-height:calc(100vh - 105px)}.animation-panel{justify-content:center}}
+@media(max-width:780px){body{padding:9px}.workspace{gap:9px}.workspace section{padding:11px 12px}.control-panel .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.control-panel .switch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.control-panel .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.control-panel #status{grid-column:1/-1}.animation-panel svg{max-height:none;aspect-ratio:900/365}.animation-panel{padding:11px 12px!important}}
+@media(max-width:480px){h1{font-size:1.18rem}.control-panel .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.control-panel .switch-grid{grid-template-columns:1fr}.control-panel .display-copy small{display:block}.animation-panel #equation{font-size:1.4rem}.animation-panel #caption{font-size:.92rem}}
+@media(prefers-color-scheme:dark){body{background:#142033;color:#e8eef8}main>p{color:#b9c8da}h1{color:#d5e8ff}.workspace section{background:#202e43;border-color:#40516a}.control-panel h2,.animation-panel h2,.study-section h2{color:#c7e2ff}.control-panel .tabs button{background:#2b3d55;color:#e6effb;border-color:#536783}.control-panel .tabs button.active{background:#1765c1}.control-panel .display-panel{background:#23354a;border-color:#40516a}.control-panel .display-item{background:#2c3e55;border-color:#536783}.display-item:has(input:checked){background:#204b75}.display-copy strong{color:#e9f2ff}.display-copy small{color:#b8cce1}.animation-panel svg{background:#edf4fc}.animation-panel #caption{color:#e9f2ff}.animation-panel #note,.study-section .legend{color:#bacce0}.animation-panel #equation{color:#8cc5ff}.study-section #answer{background:#234a3c}.control-panel #status{background:#263f60;color:#9fcaff}}
+
+.model-legend{margin-top:9px;padding-top:10px;border-top:1px solid #dce5ef}
+.legend-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 6px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:.8rem;color:#344b64;white-space:nowrap}
+.atom-symbol{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;color:white;font-size:13px;font-weight:750;border:1.5px solid #334155;box-shadow:0 1px 2px #0002}
+.atom-symbol.oxygen{background:#ef6262}.atom-symbol.hydrogen{background:#3b82f6}.atom-symbol.manganese{background:#9467bd}.atom-symbol.sulfur{background:#b58b31}.atom-symbol.electron{background:#facc15;color:#493800;width:25px;height:25px;font-size:11px;border-color:#946200}
+.bond-symbol{width:32px;height:20px;display:inline-block;flex:none;position:relative}
+.bond-symbol:before,.bond-symbol.double:after{content:"";position:absolute;left:1px;right:1px;height:3px;background:#475569;border-radius:2px;top:9px}
+.bond-symbol.double:before{top:6px}.bond-symbol.double:after{top:12px}
+.legend-explain{font-size:.71rem!important;color:#63748a;line-height:1.5;margin:10px 0 0!important}
+@media(max-width:780px){.legend-items{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:430px){.legend-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-color-scheme:dark){.legend-item{color:#e0ebf7}.legend-explain{color:#b9c8dc}}
+
+/* Full-width legend beneath both columns, including narrow screens. */
+main>.model-legend{margin:12px 0 0;padding:12px 16px;background:#fff;border:1px solid #dce5ef;border-radius:14px;box-shadow:0 3px 12px #183c6310}
+main>.model-legend h2{font-size:.98rem;color:#173e68;margin:0 0 10px}
+main>.model-legend .legend-items{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:10px 8px}
+main>.model-legend .legend-item{min-width:0;display:flex;align-items:center;gap:7px;font-size:.82rem;white-space:nowrap;color:#344b64}
+main>.model-legend .atom-symbol{width:32px;height:32px;font-size:12px;flex-shrink:0}
+.atom-symbol.copper{background:#c9783f}.atom-symbol.iron{background:#7a899b}.atom-symbol.aluminum{background:#9aaebc}.atom-symbol.carbon{background:#475569}
+main>.model-legend .legend-explain{font-size:.73rem!important;margin:9px 0 0!important;color:#63748a}
+@media(max-width:1200px){main>.model-legend .legend-items{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:700px){main>.model-legend .legend-items{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:410px){main>.model-legend .legend-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-color-scheme:dark){main>.model-legend{background:#202e43;border-color:#40516a}main>.model-legend h2{color:#c7e2ff}main>.model-legend .legend-item{color:#e0ebf7}main>.model-legend .legend-explain{color:#b9c8dc}}
+
+/* Question first, model second. Explanation is revealed with the answer. */
+.animation-panel>.study-section{order:0;background:#f1f7ff;border:1px solid #cbdff4;box-shadow:none;margin:0 0 7px!important;padding:12px 15px;border-radius:12px}
+.animation-panel>.study-section h2{border:0;padding:0;margin:0 0 5px;color:#174d83}
+#explanationBtn{margin:0 8px 0 0;background:#eaf3ff;border:1px solid #a9c9ed;color:#174d83;font-weight:650}#explanationBtn:focus-visible{outline:3px solid #83b9f4;outline-offset:2px}
+.animation-panel>.study-section #question{font-size:.98rem;margin:5px 0 9px;line-height:1.5}
+.animation-panel>.study-section #answer{margin:9px 0 0}
+.animation-panel>h2{order:1}
+.animation-panel>#equation{order:2}
+.animation-panel>svg{order:3}
+.animation-panel>#modelExplanation{order:4;background:#f5f9ff;border:1px solid #dbe8f5;border-radius:10px;padding:10px 13px}
+#modelExplanation[hidden],#answer[hidden]{display:none!important}
+.animation-panel{justify-content:flex-start!important}
+@media(max-width:780px){.animation-panel>.study-section{padding:10px 12px}.animation-panel>.study-section #question{font-size:.9rem}}
+@media(prefers-color-scheme:dark){.animation-panel>.study-section,.animation-panel>#modelExplanation{background:#273b55;border-color:#47617e}.animation-panel>.study-section h2{color:#b9dfff}}
+
+/* Larger, high-contrast confirmation question for classroom projection. */
+.animation-panel>.study-section #question{font-size:clamp(1.18rem,1.7vw,1.5rem);font-weight:750;line-height:1.65;color:#173e68;letter-spacing:.015em;margin:8px 0 12px}
+.animation-panel>.study-section{padding:14px 17px}
+@media(max-width:780px){.animation-panel>.study-section #question{font-size:1.15rem;line-height:1.6}}
+@media(max-width:420px){.animation-panel>.study-section #question{font-size:1.08rem}}
+@media(prefers-color-scheme:dark){.animation-panel>.study-section #question{color:#e5f2ff}}
+.atom-symbol.chromium{background:#16a085}
+/* Keep annotations out of the SVG drawing area, in a dedicated readable stack. */
+.model-annotations{display:flex;flex-direction:column;gap:5px;margin:0 0 9px}
+.model-annotation{margin:0!important;padding:6px 9px;background:#eaf2fd;border-left:3px solid #3675b9;border-radius:5px;color:#25476d;font-size:.86rem;line-height:1.5;overflow-wrap:anywhere}
+#modelExplanation{display:block;min-width:0}
+#modelExplanation[hidden]{display:none!important}
+@media(prefers-color-scheme:dark){.model-annotation{background:#2b4766;color:#e4f0ff}}
+</style><main><h1>⚗️ 酸化還元反応シミュレーター</h1><p>反応を選び、原子と電子の動きを観察しよう。</p><div class="workspace"><aside class="sidebar"><section class="control-panel"><h2>反応・表示の設定</h2><select id="view" hidden aria-label="観察視点"><option value="oxygen">酸素</option><option value="hydrogen">水素</option><option value="electron">電子</option></select><div class="tabs" id="tabs" role="group" aria-label="反応を選択"></div><fieldset class="display-panel"><legend>表示の切り替え</legend><div class="switch-grid"><label class="display-item"><input type="checkbox" id="showEquation"><span class="display-copy"><strong>化学反応式</strong><small>反応式を表示</small></span><span class="toggle" aria-hidden="true"></span></label><label class="display-item"><input type="checkbox" id="showElectrons"><span class="display-copy"><strong>電子e⁻のやりとり</strong><small>電子の動きを表示</small></span><span class="toggle" aria-hidden="true"></span></label><label class="display-item"><input type="checkbox" id="showOx"><span class="display-copy"><strong>酸化数</strong><small>原子の近くに表示</small></span><span class="toggle" aria-hidden="true"></span></label></div></fieldset><div class="controls"><button id="play" type="button">▶ 実行</button><button id="reset" type="button">最初から</button><button id="back" type="button">◀ 少し戻す</button><button id="next" type="button">少し進める ▶</button><span id="status" aria-live="polite"></span></div></section></aside><section class="animation-panel"><section class="study-section"><h2>確認問題</h2><p id="question"></p><button id="explanationBtn" type="button" aria-controls="modelExplanation" aria-expanded="false">説明文を表示</button><button id="answerBtn">答えを表示</button><p id="answer" hidden></p></section><h2>反応モデル</h2><div id="equation" hidden></div><svg viewBox="0 0 900 380" role="img" aria-label="反応前後の粒子モデル"><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6 Z" fill="#64748b"/></marker></defs><g id="drawing"></g></svg><div id="modelExplanation" hidden><div id="modelAnnotations" class="model-annotations"></div><p id="caption" aria-live="polite"></p><p id="note"></p></div></section></div><section class="model-legend" aria-label="原子・電子モデルの凡例"><h2>原子・電子モデルの凡例</h2><div class="legend-items"><span class="legend-item"><span class="atom-symbol oxygen">O</span><span>酸素</span></span><span class="legend-item"><span class="atom-symbol hydrogen">H</span><span>水素・H⁺</span></span><span class="legend-item"><span class="atom-symbol copper">Cu</span><span>銅</span></span><span class="legend-item"><span class="atom-symbol iron">Fe</span><span>鉄</span></span><span class="legend-item"><span class="atom-symbol aluminum">Al</span><span>アルミニウム</span></span><span class="legend-item"><span class="atom-symbol carbon">C</span><span>炭素</span></span><span class="legend-item"><span class="atom-symbol manganese">Mn</span><span>マンガン</span></span><span class="legend-item"><span class="atom-symbol chromium">Cr</span><span>クロム</span></span><span class="legend-item"><span class="atom-symbol sulfur">S</span><span>硫黄</span></span><span class="legend-item"><span class="atom-symbol electron">e⁻</span><span>電子</span></span></div><p class="legend-explain">各色はシミュレーター内の粒子モデルに対応します。電子の動きは酸化数に基づく模式表現です。Fe₂O₃とAl₂O₃は組成単位として示します。</p></section></main><script>
+const reactions=[
+
+{id:'cu',name:'Cu の酸化',eq:'2Cu + O₂ → 2CuO',view:'oxygen',before:[['Cu'],['Cu'],['O','O']],after:[['Cu','O'],['Cu','O']],moves:[['O','Cu']],caption:'銅 Cu が酸素 O を受け取り、酸化銅(II) CuO になる。',question:'Cu は酸化された？ それとも還元された？',answer:'Cu は酸素を受け取るので酸化された。Cu の酸化数は 0 → +2。'},
+{id:'thermite',name:'AlとFe₂O₃',eq:'2Al + Fe₂O₃ → 2Fe + Al₂O₃',view:'electron',before:[['Al'],['Al'],['Fe','Fe','O','O','O']],after:[['Fe'],['Fe'],['Al','Al','O','O','O']],caption:'Alが酸化され、Fe₂O₃中のFe³⁺が還元される。Alは0→+3、Feは+3→0。電子は合計6個分授受される。',question:'酸化される元素と還元される元素は？',answer:'Alが酸化（0→+3）、Feが還元（+3→0）。Al原子2個がそれぞれ電子3個分を失い、Fe原子2個がそれぞれ3個分を受け取る。'},
+{id:'c',name:'CuOの還元（C）',eq:'2CuO + C → 2Cu + CO₂',view:'oxygen',before:[['Cu','O'],['Cu','O'],['C']],after:[['Cu'],['Cu'],['C','O','O']],caption:'炭素 C が CuO から酸素を受け取り、直線形の CO₂（O=C=O）ができる。CuO は還元され、C は酸化される。',question:'還元された物質と酸化された物質は？',answer:'CuO が還元され、C が酸化される。Cu は +2 → 0、C は 0 → +4。'},
+{id:'electron',name:'Cu²⁺とFe',eq:'Cu²⁺ + Fe → Cu + Fe²⁺',view:'electron',before:[['Cu²⁺'],['Fe']],after:[['Cu'],['Fe²⁺']],caption:'Fe に対応づけた電子2個が Cu²⁺ 側に移り、反応後は Cu の周囲に表示される。Fe は酸化、Cu²⁺ は還元される。',question:'酸化と還元は別々に起こせる？',answer:'電子を失う物質と受け取る物質が対応するので、酸化と還元は同時に起こる。'},
+{id:'sulfur',name:'SO₂ と H₂S',eq:'SO₂ + 2H₂S → 3S + 2H₂O',view:'electron',before:[['S','O','O'],['H','S','H'],['H','S','H']],after:[['S'],['S'],['S'],['H','O','H'],['H','O','H']],caption:'SO₂ 中の S は +4 → 0 に還元され、H₂S 中の S は −2 → 0 に酸化される。電子は合計4個分授受される。',question:'SO₂ と H₂S はそれぞれ酸化剤・還元剤のどちら？',answer:'SO₂ は酸化剤（S：+4 → 0）、H₂S は還元剤（S：−2 → 0）。H₂S 2分子から合計4個の電子が放出される。'},
+{id:'h2o2ox',name:'H₂O₂（酸化剤）',eq:'H₂O₂ + 2H⁺ + 2e⁻ → 2H₂O',view:'electron',before:[['H₂O₂'],['H⁺'],['H⁺'],['e⁻'],['e⁻']],after:[['H₂O'],['H₂O']],caption:'H₂O₂ が H⁺ と電子2個を受け取り、水になる。H₂O₂ 自身は還元され、酸化剤として働く。',question:'H₂O₂ は酸化剤？ 還元剤？',answer:'酸化剤。H₂O₂ は電子を受け取って還元される。酸素の酸化数は −1 → −2。'},
+{id:'h2o2red',name:'H₂O₂（還元剤）',eq:'H₂O₂ → O₂ + 2H⁺ + 2e⁻',view:'electron',before:[['H₂O₂']],after:[['O₂'],['H⁺'],['H⁺'],['e⁻'],['e⁻']],caption:'H₂O₂ が電子2個を放出し、O₂ と H⁺ になる。H₂O₂ 自身は酸化され、還元剤として働く。',question:'H₂O₂ の酸素の酸化数はどう変わる？',answer:'−1 → 0。H₂O₂ は酸化されるので還元剤として働く。反応式は物質量比を示し、図は代表粒子のみを表示。'},
+{id:'cr2o7',name:'Cr₂O₇²⁻（酸化剤）',eq:'Cr₂O₇²⁻ + 14H⁺ + 6e⁻ → 2Cr³⁺ + 7H₂O',view:'electron',before:[['Cr','Cr','O','O','O','O','O','O','O'],...Array.from({length:14},()=>['H⁺'])],after:[['Cr³⁺'],['Cr³⁺'],...Array.from({length:7},()=>['H','O','H'])],caption:'二クロム酸イオンのCrが電子6個を受け取り、+6から+3へ還元される。',question:'Crの酸化数はどう変化する？',answer:'Crは+6→+3。Cr₂O₇²⁻は酸化剤として働く。'},
+{id:'oxalate',name:'(COOH)₂（還元剤）',eq:'(COOH)₂ → 2CO₂ + 2H⁺ + 2e⁻',view:'electron',before:[['C','C','O','O','O','O','H','H']],after:[['O','C','O'],['O','C','O'],['H⁺'],['H⁺']],caption:'シュウ酸のCが電子を合計2個放出し、+3から+4へ酸化される。',question:'シュウ酸は酸化剤・還元剤のどちら？',answer:'還元剤。Cの酸化数は+3→+4となり、電子を2個放出する。'},
+{id:'mno4',name:'MnO₄⁻（酸化剤）',eq:'MnO₄⁻ + 8H⁺ + 5e⁻ → Mn²⁺ + 4H₂O',view:'electron',before:[['MnO₄⁻'],['H⁺'],['e⁻']],after:[['Mn²⁺'],['H₂O']],caption:'酸性条件で MnO₄⁻ が H⁺ と電子5個を受け取り、Mn²⁺ と水になる。MnO₄⁻ 自身は還元される。',question:'Mn の酸化数は何から何へ変わる？',answer:'Mn の酸化数は +7 → +2。MnO₄⁻ は酸化剤として働く。'}
+];
+let idx=0,progress=0,playing=false,raf=0,last=0,speed=1;
+const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
+const svg=$('drawing');
+function node(tag,attrs={},text=''){let n=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;return n}
+function color(s){return s==='O'?'#ef6262':(s==='H'||s==='H⁺')?'#3b82f6':s==='e⁻'?'#facc15':s.startsWith('Cu')?'#c9783f':s.startsWith('Fe')?'#7a899b':s.startsWith('Cr')?'#16a085':s.startsWith('Mn')?'#9467bd':s==='Al'?'#9aaebc':s==='C'?'#475569':s==='S'?'#b58b31':'#64748b'}
+function positions(groups,left){let result=[],count=groups.length,cols=count>4?4:count,rows=Math.ceil(count/cols);groups.forEach((g,i)=>{let x=(left?35:510)+((i%cols)+.5)*(355/cols),y=138+(Math.floor(i/cols)-(rows-1)/2)*118;let c=g.length>4?3:g.length;g.forEach((s,j)=>{let xx=x+(j%c-(Math.min(c,g.length)-1)/2)*39, yy=y+(Math.floor(j/c)-(Math.ceil(g.length/c)-1)/2)*43;result.push({s,x:xx,y:yy})})});return result}
+function drawParticle(s,x,y,opacity=1){let g=node('g',{opacity});g.append(node('circle',{cx:x,cy:y,r:s.length>2?25:22,fill:color(s),stroke:'#334155','stroke-width':1.3}));g.append(node('text',{x,y:y+5,'text-anchor':'middle','font-size':s.length>2?14:18,'font-weight':'bold',fill:s==='e⁻'?'#1e293b':'white'},s));svg.append(g)}
+let electronCenters=[];function drawElectron(x,y){if(!$('showElectrons').checked)return;
+ // Separate electron markers in every frame, including when trajectories converge.
+ let best={x,y,penalty:Infinity};for(let ring=0;ring<=8;ring++){let radius=ring*13;for(let k=0;k<(ring===0?1:16);k++){let angle=k*Math.PI/8,xx=Math.max(14,Math.min(886,x+radius*Math.cos(angle))),yy=Math.max(17,Math.min(290,y+radius*Math.sin(angle)));let overlap=electronCenters.reduce((v,p)=>v+Math.max(0,25-Math.hypot(xx-p.x,yy-p.y))**2,0);let penalty=overlap*100+radius*radius*.05;if(penalty<best.penalty)best={x:xx,y:yy,penalty};if(overlap===0)break}if(best.penalty<Infinity && electronCenters.every(p=>Math.hypot(best.x-p.x,best.y-p.y)>=25))break}x=best.x;y=best.y;electronCenters.push({x,y});let g=node('g');g.append(node('circle',{cx:x,cy:y,r:10,fill:'#facc15',stroke:'#946200','stroke-width':1.5}));g.append(node('text',{x,y:y+4,'text-anchor':'middle','font-size':12,'font-weight':'bold',fill:'#3d3100'},'e⁻'));svg.append(g)}
+function drawOxLabel(x,y,value,atomRadius=22){
+ const yy=y+atomRadius+9-0.5;
+ svg.append(node('rect',{x:x-13.5,y:yy-9,width:27,height:18,rx:3,fill:'#fff5d6',stroke:'#c58b18','stroke-width':1.3,'data-ox-label':'1'}));
+ svg.append(node('text',{x,y:yy+0.3,'text-anchor':'middle','dominant-baseline':'middle','font-size':11,'font-weight':'bold',fill:'#734400'},value));
+}
+function ease(t){return t*t*(3-2*t)}
+let bondLayer=null;function drawCore(){electronCenters=[];let r=reactions[idx],t=ease(Math.min(1,Math.max(0,progress)));svg.replaceChildren();svg.append(node('text',{x:220,y:35,'text-anchor':'middle','font-size':21,fill:'#334155'},'反応前'));svg.append(node('text',{x:680,y:35,'text-anchor':'middle','font-size':21,fill:'#334155'},'反応後'));svg.append(node('path',{d:'M421 164 L481 164',stroke:'#64748b','stroke-width':3}));svg.append(node('path',{d:'M481 164 L469 157 L469 171 Z',fill:'#64748b'}));bondLayer=node('g',{'data-layer':'bonds'});svg.append(bondLayer);let before=positions(r.before,true),after=positions(r.after,false);
+if(r.id==='c'){after=[{s:'Cu',x:555,y:105},{s:'Cu',x:835,y:105},{s:'C',x:695,y:190},{s:'O',x:635,y:190},{s:'O',x:755,y:190}];}
+if(r.id==='cuo'){after=[{s:'Cu',x:550,y:140},{s:'O',x:720,y:132},{s:'H',x:685,y:174},{s:'H',x:755,y:174}];}
+if(r.id==='thermite'){drawThermite(r,t);return;}
+if(r.id==='cr2o7'||r.id==='oxalate'){drawNewHalfReaction(r,t);return;}
+if(r.id==='sulfur'){drawSulfur(r,t);return;}
+if(r.id==='mno4'){drawMnClean(r,t);return;}
+if(['h2o2ox','h2o2red','mno4'].includes(r.id)){drawIonic(r,t);return;}
+
+// Keep atoms conserved: each symbol is matched to a destination with the same symbol.
+let used=new Set();before.forEach((p,i)=>{let j=after.findIndex((q,k)=>!used.has(k)&&(q.s===p.s||(r.id==='electron'&&((p.s==='Cu²⁺'&&q.s==='Cu')||(p.s==='Fe'&&q.s==='Fe²⁺')))));if(j<0){if(p.s==='e⁻')return;return}used.add(j);let q=after[j];let x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t;drawParticle(progress>=.85?q.s:p.s,x,y,1)});
+// All ordinary-reaction bond endpoints follow the same atom interpolation as the spheres.
+function movingAtom(symbol,ordinal=0){let matches=before.filter(p=>p.s===symbol);let p=matches[ordinal];if(!p)return null;let used=new Set(),q=null;for(let j=0;j<=ordinal;j++){let candidate=after.findIndex((v,k)=>!used.has(k)&&v.s===symbol);if(candidate<0)return null;used.add(candidate);q=after[candidate]}return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}}
+if(progress<.38){let alpha=Math.max(0,Math.min(1,(.38-progress)/.2));
+ if(r.id==='cu'||r.id==='al'){let oxy=before.filter(p=>p.s==='O');for(let i=0;i+1<oxy.length;i+=2)animatedBond(movingAtom('O',i),movingAtom('O',i+1),2,alpha)}
+ if(r.id==='cuo')animatedBond(movingAtom('H',0),movingAtom('H',1),1,alpha);
+}
+if(progress>.62){let alpha=Math.max(0,Math.min(1,(progress-.62)/.26));
+ if(r.id==='c'){animatedBond(movingAtom('C',0),movingAtom('O',0),2,alpha);animatedBond(movingAtom('C',0),movingAtom('O',1),2,alpha)}
+ if(r.id==='cuo'){animatedBond(movingAtom('O',0),movingAtom('H',0),1,alpha);animatedBond(movingAtom('O',0),movingAtom('H',1),1,alpha)}
+}
+if($('showOx').checked){
+ const changes={cu:{Cu:['0','+2'],O:['0','−2']},al:{Al:['0','+3'],O:['0','−2']},c:{C:['0','+4'],Cu:['+2','0'],O:['−2','−2']},cuo:{Cu:['+2','0'],H:['0','+1'],O:['−2','−2']},electron:{Fe:['0','+2'],'Cu²⁺':['+2','0']}};
+ const labels=changes[r.id]||{},usedLabels=new Set();
+ before.forEach(p=>{
+  const pair=labels[p.s];if(!pair)return;
+  const j=after.findIndex((q,k)=>!usedLabels.has(k)&&(q.s===p.s||(r.id==='electron'&&((p.s==='Cu²⁺'&&q.s==='Cu')||(p.s==='Fe'&&q.s==='Fe²⁺')))));
+  if(j<0)return;usedLabels.add(j);
+  const q=after[j],x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t;
+  drawOxLabel(x,y,progress<.5?pair[0]:pair[1],p.s==='O'?22:p.s==='H'?22:25);
+ });
+}
+// Electron-equivalent transfer for metal oxidation, visible regardless of the selected viewpoint.
+if(r.id==='cu'||r.id==='al'){
+ const metal=r.id==='cu'?'Cu':'Al',perAtom=r.id==='cu'?2:3;
+ const donors=before.filter(p=>p.s===metal),acceptors=after.filter(p=>p.s==='O');
+ const count=donors.length*perAtom;
+ if($('showElectrons').checked){
+  for(let k=0;k<count;k++){
+   let donor=donors[Math.floor(k/perAtom)],acceptor=acceptors[k%acceptors.length];
+   let delay=(k%perAtom)*.035+(Math.floor(k/perAtom)%2)*.025;
+   let u=ease(Math.max(0,Math.min(1,(progress-delay)/(1-delay))));
+   // Small offsets keep individual electron markers distinguishable at both endpoints.
+   let a=k%3,side=(k%2===0?-1:1);
+   let sx=donor.x+side*25,sy=donor.y-24+a*13;
+   let ex=acceptor.x+side*24,ey=acceptor.y-28+a*12;
+   let x=sx+(ex-sx)*u,y=sy+(ey-sy)*u-24*Math.sin(Math.PI*u);
+   drawElectron(x,y);
+  }
+ }
+ svg.append(node('text',{x:450,y:285,'text-anchor':'middle','font-size':15,fill:'#1d4e89'},
+  r.id==='cu'?'Cu 1個につき e⁻ 2個を放出（合計4個分）':'Al 1個につき e⁻ 3個を放出（合計12個分）'));
+}
+// Reduction of CuO: electron equivalents from C or H2 to the copper centers.
+if(r.id==='c'||r.id==='cuo'){
+ const donors=before.filter(p=>p.s===(r.id==='c'?'C':'H'));
+ const recipients=after.filter(p=>p.s==='Cu');
+ const n=r.id==='c'?4:2;
+ if($('showElectrons').checked){
+  for(let k=0;k<n;k++){
+   let donor=donors[r.id==='c'?0:k],target=recipients[r.id==='c'?Math.floor(k/2):0];
+   let delay=k*.065,u=ease(Math.max(0,Math.min(1,(progress-delay)/(1-delay))));
+   let sx=donor.x+(k%2?22:-22),sy=donor.y-26+(k%2)*16;
+   let ex=target.x+(k%2?24:-24),ey=target.y-29+(k%2)*17;
+   drawElectron(sx+(ex-sx)*u,sy+(ey-sy)*u-24*Math.sin(Math.PI*u));
+  }
+ }
+ svg.append(node('text',{x:450,y:278,'text-anchor':'middle','font-size':15,fill:'#15559c'},
+  r.id==='c'?'C が電子4個分を放出 → Cu²⁺ 2個が各2個分を受け取る':'H₂ が電子2個分を放出 → Cu²⁺ が2個分を受け取る'));
+}
+// Electron bookkeeping is overlaid on the SAME reacting-particle model.
+if(r.id==='electron'){
+ const fe=before.find(p=>p.s==='Fe'),cu=before.find(p=>p.s==='Cu²⁺');
+ const cuEnd=after.find(p=>p.s==='Cu'),feEnd=after.find(p=>p.s==='Fe²⁺');
+ // Two yellow electrons start attached to Fe and finish attached to the product Cu.
+ // This is a bookkeeping model, not an atomic orbital depiction.
+ for(let k=0;k<2;k++){
+  let startX=fe.x+29,startY=fe.y+(k===0?-19:19);
+  let endX=cuEnd.x+29,endY=cuEnd.y+(k===0?-19:19);
+  let u=ease(Math.max(0,Math.min(1,(progress-k*.12)/(1-k*.12))));
+  let x=startX+(endX-startX)*u,y=startY+(endY-startY)*u-55*Math.sin(Math.PI*u);
+  drawElectron(x,y);
+ }
+ svg.append(node('text',{x:450,y:277,'text-anchor':'middle','font-size':15,fill:'#1d4e89'},'Fe が電子2個を失う → Cu²⁺ が電子2個を受け取る'));
+ svg.append(node('text',{x:450,y:299,'text-anchor':'middle','font-size':14,fill:'#475569'},'反応前：Fe に付属　／　反応後：Cu に付属（模式図）'));
+}
+
+
+$('equation').textContent=r.eq;$('status').textContent=Math.round(progress*100)+'%';$('caption').textContent=progress===0?'反応前の粒子を確認しよう。':progress>=1?r.caption:'酸素・水素・電子の移動を観察しよう。';let notes={oxygen:'酸化：酸素を受け取る。還元：酸素を失う。',hydrogen:'酸化：水素を失う。還元：水素を受け取る。',electron:'酸化：電子を失う。還元：電子を受け取る。'};$('note').textContent=notes[$('view').value]+($('view').value!==r.view?' ※この反応では選んだ視点の粒子移動を直接表せない場合があります。':'');}
+
+// Shared bond renderer: same thickness, layering and fade for every molecular model.
+function animatedBond(a,b,order=1,opacity=1){
+ if(!a||!b||opacity<=0)return;
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+ for(let j=0;j<order;j++){
+  let d=(j-(order-1)/2)*7;
+  (bondLayer||svg).append(node('line',{x1:a.x+nx*d,y1:a.y+ny*d,x2:b.x+nx*d,y2:b.y+ny*d,stroke:'#475569','stroke-width':3,opacity}));
+ }
+}
+function drawNewHalfReaction(r,t){
+ const cr=r.id==='cr2o7',easeIn=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+ let initial=[],final=[],edgesBefore=[],edgesAfter=[];
+ if(cr){
+  initial=[['Cr',145,132],['Cr',305,132],['O',225,132],['O',98,78],['O',98,185],['O',145,218],['O',352,78],['O',352,185],['O',305,218],...Array.from({length:14},(_,i)=>['H⁺',45+(i%7)*56,285+Math.floor(i/7)*43])];
+  final=[['Cr³⁺',535,67],['Cr³⁺',800,67]];
+  for(let i=0;i<7;i++){
+   let cx=530+(i%4)*98,cy=150+Math.floor(i/4)*115;
+   final.push(['O',cx,cy]);
+  }
+  for(let i=0;i<14;i++){
+   let ox=final[2+Math.floor(i/2)],sgn=i%2===0?-1:1;
+   final.push(['H',ox[1]+sgn*25,ox[2]+32]);
+   edgesAfter.push([2+Math.floor(i/2),9+i,1]);
+  }
+  edgesBefore=[[0,2,1],[0,3,1],[0,4,1],[0,5,1],[1,2,1],[1,6,1],[1,7,1],[1,8,1]];
+ }else{
+  initial=[['C',165,130],['C',275,130],['O',115,85],['O',115,190],['O',325,85],['O',325,190],['H',90,222],['H',350,222]];
+  final=[['C',585,125],['C',765,125],['O',530,125],['O',640,125],['O',710,125],['O',820,125],['H⁺',625,245],['H⁺',775,245]];
+  edgesBefore=[[0,1,1],[0,2,2],[0,3,1],[1,4,2],[1,5,1],[3,6,1],[5,7,1]];
+  edgesAfter=[[0,2,2],[0,3,2],[1,4,2],[1,5,2]];
+ }
+ const particles=initial.map((a,i)=>{let b=final[i],u=easeIn((progress-(i<2?.04:.12))/(i<2?.85:.77));return {s:progress>.92?b[0]:a[0],x:a[1]+(b[1]-a[1])*u,y:a[2]+(b[2]-a[2])*u-19*Math.sin(Math.PI*u)}});
+ const fadeOut=1-easeIn((progress-.2)/.26),fadeIn=easeIn((progress-.63)/.26);
+ function bond(i,j,order,alpha){if(alpha<=0)return;animatedBond(particles[i],particles[j],order,alpha)}
+ edgesBefore.forEach(([i,j,n])=>bond(i,j,n,fadeOut));edgesAfter.forEach(([i,j,n])=>bond(i,j,n,fadeIn));
+ if(cr&&progress<.45)svg.append(node('text',{x:225,y:43,'text-anchor':'middle','font-size':15,fill:'#385879',opacity:Math.max(0,1-progress/.45)},'2つのCrO₄単位がOを共有'));
+ particles.forEach((p,i)=>{
+  let symbol=p.s.startsWith('Cr')?'Cr':p.s==='H⁺'?'H':p.s,rad=symbol==='H'?14:21;
+  let fill=color(p.s);
+  svg.append(node('circle',{cx:p.x,cy:p.y,r:rad,fill,stroke:'#334155','stroke-width':1.5}));
+  svg.append(node('text',{x:p.x,y:p.y+5,'text-anchor':'middle','font-size':p.s.length>2?14:18,'font-weight':'bold',fill:'white'},p.s));
+  if($('showOx').checked&&(cr?i<2:i<2))drawOxLabel(p.x,p.y,cr?(progress<.5?'+6':'+3'):(progress<.5?'+3':'+4'),rad);
+ });
+ svg.append(node('text',{x:450,y:360,'text-anchor':'middle','font-size':15,'font-weight':'bold',fill:'#15559c'},cr?'Cr：+6 → +3（電子6個分を受け取る）':'C：+3 → +4（電子2個分を放出する）'));
+ $('equation').textContent=r.eq;$('status').textContent=Math.round(progress*100)+'%';
+ $('caption').textContent=progress===0?'反応前の原子数と酸化数を確認しよう。':progress>=1?r.caption:'原子の組み替えと電子の授受を観察しよう。';
+ $('note').textContent=cr?'Cr₂O₇²⁻は2つのCrO₄四面体が酸素1個を共有した構造です。図はその結合関係を平面に投影した模式図です。':'シュウ酸はHO–C(=O)–C(=O)–OHの結合関係をもち、生成するCO₂は直線形O=C=Oです。';
+}
+function drawThermite(r,t){
+ const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+ const initial=[['Al',140,105],['Al',285,105],['Fe',170,225],['Fe',270,225],['O',115,278],['O',220,278],['O',325,278]];
+ const final=[['Al',625,205],['Al',715,205],['Fe',565,95],['Fe',800,95],['O',600,275],['O',670,275],['O',740,275]];
+ const atoms=initial.map((a,i)=>{let b=final[i],u=smooth((progress-(i<4?.05:.14))/(i<4?.82:.78));return {s:a[0],x:a[1]+(b[1]-a[1])*u,y:a[2]+(b[2]-a[2])*u-28*Math.sin(Math.PI*u)}});
+ // Fe2O3 and Al2O3 are lattice composition units, not separate molecules.
+ // Thin grouping outlines distinguish the reactant/product oxide without inventing covalent bonds.
+ const oxideOpacity=progress<.45?1-smooth((progress-.2)/.25):0;
+ const productOpacity=smooth((progress-.68)/.25);
+ function groupBox(indices,alpha){if(alpha<=0)return;let ps=indices.map(i=>atoms[i]),xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);svg.append(node('rect',{x:Math.min(...xs)-29,y:Math.min(...ys)-28,width:Math.max(...xs)-Math.min(...xs)+58,height:Math.max(...ys)-Math.min(...ys)+56,rx:22,fill:'none',stroke:'#94a3b8','stroke-width':2,'stroke-dasharray':'7 5',opacity:alpha}))}
+ groupBox([2,3,4,5,6],oxideOpacity);groupBox([0,1,4,5,6],productOpacity);
+ atoms.forEach((p,i)=>{let color=p.s==='Al'?'#9aaebc':p.s==='Fe'?'#7a899b':'#ef6262';svg.append(node('circle',{cx:p.x,cy:p.y,r:22,fill:color,stroke:'#334155','stroke-width':1.5}));svg.append(node('text',{x:p.x,y:p.y+5,'text-anchor':'middle','font-size':18,'font-weight':'bold',fill:'white'},p.s));if($('showOx').checked&&i<4)drawOxLabel(p.x,p.y,i<2?(progress<.5?'0':'+3'):(progress<.5?'+3':'0'),22)});
+ svg.append(node('text',{x:450,y:325,'text-anchor':'middle','font-size':15,'font-weight':'bold',fill:'#15559c'},'Al：0 → +3（酸化）　／　Fe：+3 → 0（還元）'));
+ svg.append(node('text',{x:450,y:347,'text-anchor':'middle','font-size':13,fill:'#475569'},'Al 2個から電子3個分ずつ、Fe 2個へ電子3個分ずつ（合計6個分）'));
+ $('equation').textContent=r.eq;$('status').textContent=Math.round(progress*100)+'%';$('caption').textContent=progress===0?'Alと酸化鉄(III)の組成モデルを観察しよう。':progress>=1?r.caption:'AlとFeの酸化数の変化に注目しよう。';$('note').textContent='テルミット反応は、アルミニウムが酸化鉄(III)から酸素を奪い、鉄を生じる酸化還元反応です。多量の熱を発生します。破線は固体の組成単位を示す模式表現です。';
+}
+function drawSulfur(r,t){
+ // All atoms are conserved: 3 S, 2 O, 4 H.
+ const atoms=[
+ {s:'S',from:[190,120],to:[525,112],ox:['+4','0']},
+ {s:'O',from:[151,151],to:[650,120],ox:['−2','−2']},
+ {s:'O',from:[229,151],to:[790,120],ox:['−2','−2']},
+ {s:'S',from:[95,225],to:[580,245],ox:['−2','0']},
+ {s:'H',from:[62,260],to:[617,162],ox:['+1','+1']},
+ {s:'H',from:[128,260],to:[683,162],ox:['+1','+1']},
+ {s:'S',from:[310,225],to:[855,245],ox:['−2','0']},
+ {s:'H',from:[277,260],to:[757,162],ox:['+1','+1']},
+ {s:'H',from:[343,260],to:[823,162],ox:['+1','+1']}
+ ];
+ let pts=atoms.map(a=>({s:a.s,x:a.from[0]+(a.to[0]-a.from[0])*t,y:a.from[1]+(a.to[1]-a.from[1])*t}));
+ function link(i,j,order,opacity){animatedBond(pts[i],pts[j],order,opacity)}
+ if(progress<.42){let alpha=Math.min(1,(.42-progress)/.2);link(0,1,2,alpha);link(0,2,2,alpha);link(3,4,1,alpha);link(3,5,1,alpha);link(6,7,1,alpha);link(6,8,1,alpha)}
+ if(progress>.68){let alpha=Math.min(1,(progress-.68)/.25);for(let [i,j] of [[1,4],[1,5],[2,7],[2,8]])link(i,j,1,alpha)}
+ pts.forEach((p,i)=>{let rad=p.s==='H'?15:23,col=p.s==='O'?'#ef6262':p.s==='H'?'#3b82f6':'#b58b31';svg.append(node('circle',{cx:p.x,cy:p.y,r:rad,fill:col,stroke:'#334155','stroke-width':1.5}));svg.append(node('text',{x:p.x,y:p.y+5,'text-anchor':'middle','font-size':16,'font-weight':'bold',fill:'white'},p.s));if($('showOx').checked&&p.s==='S')drawOxLabel(p.x,p.y,progress<.5?atoms[i].ox[0]:atoms[i].ox[1],23)});
+ // Two electron-equivalents from each H2S, four in total.
+ // Each marker starts by its H2S sulfur and ends by the sulfur derived from SO2.
+ if($('showElectrons').checked) for(let k=0;k<4;k++){
+  let source=pts[k<2?3:6],target=pts[0];
+  let delay=k*.07,u=ease(Math.max(0,Math.min(1,(progress-delay)/(1-delay))));
+  let angles=[-2.5,-1.6,-.65,.25],angle=angles[k];
+  let sx=source.x+28*Math.cos(angle),sy=source.y+28*Math.sin(angle);
+  let ex=target.x+43*Math.cos(angle),ey=target.y+43*Math.sin(angle);
+  let x=sx+(ex-sx)*u,y=sy+(ey-sy)*u-25*Math.sin(Math.PI*u);
+  drawElectron(x,y);
+ }
+ svg.append(node('text',{x:450,y:302,'text-anchor':'middle','font-size':15,'font-weight':'bold',fill:'#15559c'},'SO₂ の S：+4 → 0（還元） ／ H₂S の S：−2 → 0（酸化）'));
+ svg.append(node('text',{x:450,y:326,'text-anchor':'middle','font-size':14,fill:'#475569'},'H₂S 2分子から電子4個分が SO₂ 側へ移る（概念モデル）'));
+ $('equation').textContent=r.eq;$('status').textContent=Math.round(progress*100)+'%';$('caption').textContent=progress===0?'反応前：SO₂ の S と H₂S の S の酸化数を比べよう。':progress>=1?r.caption:'H₂S の S から SO₂ の S への電子の授受に注目しよう。';$('note').textContent='H₂S 1分子あたり2個、合計4個の電子相当量が SO₂ 側へ移ります。S=O の二重線は簡略表現で、実際の SO₂ では共鳴を考慮します。';
+}
+function drawMnClean(r,t){
+ // Continuously moving, staggered atom trajectories. Bonds evolve with the atoms.
+ const A=[['Mn',210,139],['O',210,75],['O',143,130],['O',277,130],['O',210,207],...Array.from({length:8},(_,i)=>['H⁺',72+(i%4)*72,243+Math.floor(i/4)*42])];
+ const B=[['Mn²⁺',485,257],['O',625,91],['O',625,205],['O',785,91],['O',785,205],['H',592,129],['H',658,129],['H',592,243],['H',658,243],['H',752,129],['H',818,129],['H',752,243],['H',818,243]];
+ const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+ // Delay water assembly slightly, and route protons around the central reaction zone.
+ const pts=A.map((p,i)=>{
+  let q=B[i],start=i===0?.08:i<5?.12:.23,duration=i===0?.67:i<5?.69:.65;
+  let u=smooth((progress-start)/duration);
+  let x=p[1]+(q[1]-p[1])*u,y=p[2]+(q[2]-p[2])*u;
+  let arc=i===0?35:i<5?(-35+(i-1)*13):55+(i%4)*9;
+  y-=arc*4*u*(1-u);
+  return {name:u>.96?q[0]:p[0],x,y,u};
+ });
+ function line(i,j,alpha){animatedBond(pts[i],pts[j],1,alpha)}
+ // Break Mn-O bonds smoothly; form O-H bonds when protons approach water oxygens.
+ let oldAlpha=1-smooth((progress-.22)/.22),newAlpha=smooth((progress-.64)/.24);
+ if(progress<.48)svg.append(node('text',{x:210,y:35,'text-anchor':'middle','font-size':15,fill:'#385879',opacity:Math.max(0,1-progress/.48)},'MnO₄⁻：正四面体形（投影図）'));
+ for(let j=1;j<=4;j++){
+  if(j===3){let p=pts[0],q=pts[j];svg.append(node('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#475569','stroke-width':3,'stroke-dasharray':'6 5',opacity:oldAlpha}))}
+  else if(j===4){let p=pts[0],q=pts[j];svg.append(node('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#475569','stroke-width':6,opacity:oldAlpha}))}
+  else line(0,j,oldAlpha);
+ }
+ for(let [i,j] of [[1,5],[1,6],[2,7],[2,8],[3,9],[3,10],[4,11],[4,12]])line(i,j,newAlpha);
+ pts.forEach((p,i)=>{let name=p.name,rad=i===0?25:i<5?22:15,color=i===0?'#9467bd':i<5?'#ef6262':'#3b82f6';let g=node('g');g.append(node('circle',{cx:p.x,cy:p.y,r:rad,fill:color,stroke:'#334155','stroke-width':1.5}));g.append(node('text',{x:p.x,y:p.y+5,'text-anchor':'middle','font-size':i===0?14:15,'font-weight':'bold',fill:'white'},name));svg.append(g)});
+ if($('showOx').checked){let p=pts[0];drawOxLabel(p.x,p.y,progress<.55?'+7':'+2',25)}
+ // Electron equivalents approach Mn and settle on a spaced arc around Mn2+.
+ // Avoid all atom spheres, including those passing through the electron paths.
+ for(let k=0;k<5;k++){
+  let u=smooth((progress-.07-k*.025)/.82),mn=pts[0];
+  let angle=-2.95+k*.50,ex=mn.x+67*Math.cos(angle),ey=mn.y+67*Math.sin(angle);
+  let sx=350+k*26,sy=40+k*21;
+  let x=sx+(ex-sx)*u,y=sy+(ey-sy)*u-20*Math.sin(Math.PI*u);
+  const clear=(xx,yy)=>pts.every((p,i)=>Math.hypot(xx-p.x,yy-p.y)>=(i===0?35: i<5?32:27));
+  // Prefer a nearby free position without covering an atom or another electron.
+  if(!clear(x,y)){
+   let found=false;
+   for(let ring=1;ring<=9&&!found;ring++)for(let j=0;j<24;j++){
+    let a=2*Math.PI*j/24,xx=x+ring*9*Math.cos(a),yy=y+ring*9*Math.sin(a);
+    if(xx<15||xx>885||yy<14||yy>295||!clear(xx,yy))continue;
+    if(electronCenters.some(p=>Math.hypot(xx-p.x,yy-p.y)<26))continue;
+    x=xx;y=yy;found=true;break;
+   }
+  }
+  drawElectron(x,y);
+ }
+ svg.append(node('text',{x:450,y:347,'text-anchor':'middle','font-size':15,fill:'#334155'},'Mn：+7 → +2　／　電子5個分の授受'));
+ updateText(r);$('note').textContent='MnO₄⁻はMnを中心にOが4個、正四面体状に配置したイオンです。線の種類は立体配置の模式表現です。';
+}
+function electronCount(eq){const m=eq.match(/(\d*)e⁻/);return m?(m[1]?Number(m[1]):1):0}
+function drawIonic(r,t){
+ const cfg={
+ h2o2ox:{receive:true,n:2,ox:'O：−1 → −2',before:[['O',205,125],['O',265,125],['H',170,160],['H',300,160],['H⁺',115,105],['H⁺',115,185]],after:[['O',585,137],['O',760,137],['H',552,176],['H',793,176],['H',618,176],['H',727,176]],bonds:[[0,2],[0,4],[1,3],[1,5]],caption:'H₂O₂ が H⁺ 2個と電子2個を受け取り、H₂Oが2分子できる'},
+ h2o2red:{receive:false,n:2,ox:'O：−1 → 0',before:[['O',205,125],['O',265,125],['H',170,160],['H',300,160]],after:[['O',625,130],['O',672,130],['H⁺',780,85],['H⁺',780,190]],bonds:[[0,1]],caption:'H₂O₂ が H⁺ 2個と電子2個を放出し、O₂になる'},
+ mno4:{receive:true,n:5,ox:'Mn：+7 → +2',before:[['Mn',235,130],['O',235,77],['O',180,130],['O',290,130],['O',235,184],...Array.from({length:8},(_,i)=>['H⁺',78+(i%4)*72,230+Math.floor(i/4)*42])],after:[['Mn²⁺',480,246],['O',620,96],['O',620,207],['O',780,96],['O',780,207],['H',589,133],['H',651,133],['H',589,244],['H',651,244],['H',749,133],['H',811,133],['H',749,244],['H',811,244]],bonds:[[1,5],[1,6],[2,7],[2,8],[3,9],[3,10],[4,11],[4,12]],caption:'MnO₄⁻ が H⁺ 8個と電子5個を受け取り、Mn²⁺とH₂Oが4分子できる'}
+ }[r.id];
+ const n=electronCount(r.eq); // Electron count is read from the actual half-reaction equation.
+ const pts=cfg.before.map((p,i)=>{let q=cfg.after[i];return {s:progress>=.85?q[0]:p[0],x:p[1]+(q[1]-p[1])*t,y:p[2]+(q[2]-p[2])*t}});
+ function ball(p){let isO=p.s==='O',isMn=p.s.startsWith('Mn'),isProton=p.s==='H⁺';let rad=isMn?25:isO?22:16;let fill=isO?'#ef6262':isMn?'#9467bd':'#3b82f6';svg.append(node('circle',{cx:p.x,cy:p.y,r:rad,fill,stroke:'#334155','stroke-width':1.5}));svg.append(node('text',{x:p.x,y:p.y+5,'text-anchor':'middle','font-size':isMn?14:isProton?12:16,'font-weight':'bold',fill:'white'},p.s))}
+ // Draw changing bonds first, as in SO2 + H2S. Atoms are drawn over them.
+ if(progress<.42){
+  const alpha=Math.min(1,(.42-progress)/.22);
+  const pairs=r.id==='mno4'?[[0,1],[0,2],[0,3],[0,4]]:[[0,1],[0,2],[1,3]];
+  pairs.forEach(([i,j])=>animatedBond(pts[i],pts[j],1,alpha));
+ }
+ if(progress>.68){
+  const alpha=Math.min(1,(progress-.68)/.2);
+  cfg.bonds.forEach(([i,j])=>animatedBond(pts[i],pts[j],r.id==='h2o2red'?2:1,alpha));
+ }
+ pts.forEach(ball);
+ if($('showOx').checked){
+  // Label every oxygen in peroxide, or the manganese atom in permanganate.
+  const indices=r.id==='mno4'?[0]:[0,1];
+  const first=r.id==='mno4'?'+7':'−1';
+  const last=r.id==='mno4'?'+2':r.id==='h2o2ox'?'−2':'0';
+  indices.forEach(i=>{let p=pts[i];if(r.id==='mno4'){drawOxLabel(p.x,p.y,progress<.5?first:last,r.id==='mno4'?25:22)}else drawOxLabel(p.x,p.y,progress<.5?first:last,r.id==='mno4'?25:22)});
+ }
+ // The electron markers end adjacent to the atoms whose oxidation number changes.
+ // They are bookkeeping markers, not literal localized electrons or orbitals.
+ for(let k=0;k<n;k++){
+  let delay=k*.055,u=ease(Math.max(0,Math.min(1,(progress-delay)/(1-delay))));
+  let sx=cfg.receive?48:230,sy=54+k*23;
+  let tx,ty;
+  if(r.id==='h2o2ox'){
+   // One electron marker by each product water oxygen.
+   let oxygen=pts[k];tx=oxygen.x+((k===0)?-29:29);ty=oxygen.y-25;
+  }else if(r.id==='mno4'){
+   // All five markers cluster around the reduced manganese ion.
+   let mn=pts[0],angles=[1.85,2.45,3.05,3.65,4.25];
+   tx=mn.x+43*Math.cos(angles[k]);ty=mn.y+43*Math.sin(angles[k]);
+  }else{
+   // Oxidation: released electrons finish on the product side, away from O2.
+   tx=810+(k%2)*26;ty=58+k*35;
+  }
+  let x=sx+(tx-sx)*u,y=sy+(ty-sy)*u-24*Math.sin(Math.PI*u);
+  drawElectron(x,y);
+ }
+ svg.append(node('text',{x:450,y:24,'text-anchor':'middle','font-size':16,fill:'#15559c'},cfg.receive?'黄色の e⁻ が還元される元素の近くに集まります':'黄色の e⁻ が酸化される物質から離れます'));
+ svg.append(node('text',{x:450,y:325,'text-anchor':'middle','font-size':15,'font-weight':'bold',fill:'#15559c'},cfg.caption));
+ svg.append(node('text',{x:450,y:349,'text-anchor':'middle','font-size':15,fill:'#475569'},($('showOx').checked?'酸化数 '+cfg.ox+'　｜　':'')+'e⁻：'+n+'個（酸化数の収支を表す記号）'));
+ updateText(r);
+}
+function updateText(r){$('equation').textContent=r.eq;$('status').textContent=Math.round(progress*100)+'%';$('caption').textContent=progress===0?'反応前：電子は反応式の左辺・右辺のどちらにあるだろう？':progress>=1?r.caption:'電子の出入りと酸化数の変化に注目しよう。';$('note').textContent='酸化：電子を失う。還元：電子を受け取る。酸性条件の半反応式です。H⁺と電子の授受、原子の組み替えを模式的に示しています。電子が特定の原子に局在することを示すものではなく、実際の反応経路や電子配置も表しません。'}
+
+function syncVisibility(){$('equation').hidden=!$('showEquation').checked;}
+// One shared electron animation for all nine reactions.
+// The original reaction-specific electron drawings are disabled inside drawCore.
+// Identical spacing, easing, and cluster rules are then applied everywhere.
+// Electron equivalents travel between specified donor and acceptor atoms.
+// Endpoints follow the corresponding moving atom, not a common collection point.
+const transfers={
+ cu:{n:4,from:[['Cu',0],['Cu',0],['Cu',1],['Cu',1]],to:[['O',0],['O',1],['O',0],['O',1]]},
+ thermite:{n:6,from:Array.from({length:6},(_,i)=>['Al',Math.floor(i/3)]),to:Array.from({length:6},(_,i)=>['Fe',Math.floor(i/3)])},
+ c:{n:4,from:Array.from({length:4},()=>['C',0]),to:[['Cu',0],['Cu',0],['Cu',1],['Cu',1]]},
+ electron:{n:2,from:[['Fe',0],['Fe',0]],to:[['Cu²⁺',0],['Cu²⁺',0]]},
+ sulfur:{n:4,from:[['S',1],['S',1],['S',2],['S',2]],to:Array.from({length:4},()=>['S',0])},
+ h2o2ox:{n:2,from:[['e⁻',0],['e⁻',1]],to:[['O',0],['O',1]]},
+ h2o2red:{n:2,from:[['O',0],['O',1]],to:[['e⁻',0],['e⁻',1]]},
+ mno4:{n:5,from:Array.from({length:5},(_,i)=>['e⁻',i]),to:Array.from({length:5},()=>['Mn',0])},
+ cr2o7:{n:6,from:Array.from({length:6},(_,i)=>['e⁻',i]),to:Array.from({length:6},(_,i)=>['Cr',Math.floor(i/3)])},
+ oxalate:{n:2,from:[['C',0],['C',1]],to:[['e⁻',0],['e⁻',1]]}
+};
+// Electron routes and markers use the same atom positions rendered by the model.
+let routeCache={};
+function snapshotAtoms(){
+ const found=[];
+ const attr=(el,key)=>Number(el.getAttribute?el.getAttribute(key):el.attrs[key]);
+ function visit(list){
+  for(let i=0;i<list.length;i++){
+   const e=list[i],tag=e.tagName||e.tag;
+   if(tag==='g'){visit(Array.from(e.children||[]));continue}
+   if(tag!=='circle')continue;
+   const label=list[i+1];if(!label||(label.tagName||label.tag)!=='text')continue;
+   const name=(label.textContent||'').trim();
+   if(!['Cu','Cu²⁺','Fe','Fe²⁺','Al','C','O','H','H⁺','S','Mn','Mn²⁺','Cr','Cr³⁺'].includes(name))continue;
+   let x=attr(e,'cx'),y=attr(e,'cy');if(Number.isFinite(x)&&Number.isFinite(y))found.push({name,x,y});
+  }
+ }
+ visit(Array.from(svg.children));return found;
+}
+function draw(){
+ const electronSwitch=$('showElectrons'),enabled=electronSwitch.checked;
+ electronSwitch.checked=false;
+ try{drawCore()}finally{electronSwitch.checked=enabled}
+ organizeModelText();
+ syncExplanationVisibility();
+ if(!enabled)return;
+ const r=reactions[idx],spec=transfers[r.id];if(!spec)return;
+ // Cache exact starting and ending atom coordinates from the real renderer.
+ {
+  const old=progress,frames=[];
+  try{electronSwitch.checked=false;for(const value of [0,1]){progress=value;drawCore();frames.push(snapshotAtoms())}}
+  finally{progress=old;drawCore();electronSwitch.checked=enabled;organizeModelText();$('modelExplanation').hidden=$('answer').hidden}
+  routeCache[r.id]=frames;
+ }
+ const [initial,final]=routeCache[r.id],current=snapshotAtoms();
+ const aliases={ 'Cu²⁺':['Cu²⁺','Cu'],Fe:['Fe','Fe²⁺'],Mn:['Mn','Mn²⁺'],Cr:['Cr','Cr³⁺'] };
+ function atom(list,pair){
+  let [name,index]=pair;if(name==='e⁻')return null;
+  let names=aliases[name]||[name];let matches=list.filter(p=>names.includes(p.name));
+  return matches[index]||null;
+ }
+ function external(pair,side){return {x:side==='start'?65:835,y:60+pair[1]*29}}
+ function interpolate(a,b,u){return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u}}
+ function track(pair){
+  if(pair[0]==='e⁻')return null;
+  let a=atom(initial,pair),b=atom(final,pair);
+  if(!a&&!b)return atom(current,pair);
+  if(!a)return b;if(!b)return a;
+  return interpolate(a,b,ease(progress));
+ }
+ function endPosition(pair,side){
+  if(pair[0]==='e⁻')return external(pair,side);
+  let p=track(pair);return p||external(['e⁻',0],side);
+ }
+ // Stable orbital slots are assigned separately around each donor and acceptor.
+ // At 0% each electron is near its donor; at 100% it is near its acceptor.
+ electronCenters=[];
+ const destinations=[],markers=[];
+ function slot(pair,k,side){
+  const members=[];
+  for(let i=0;i<spec.n;i++)if(spec[side][i][0]===pair[0]&&spec[side][i][1]===pair[1])members.push(i);
+  const ordinal=members.indexOf(k),total=members.length;
+  const ring=Math.floor(ordinal/8),slot=ordinal%8;
+  const inRing=Math.min(8,total-ring*8);
+  const angle=-Math.PI/2+(slot-(inRing-1)/2)*Math.min(.72,Math.PI*1.6/Math.max(1,inRing-1));
+  return {radius:38+ring*27,angle};
+ }
+ for(let k=0;k<spec.n;k++){
+  const from=endPosition(spec.from[k],'start'),to=endPosition(spec.to[k],'end');
+  const sa=slot(spec.from[k],k,'from'),sb=slot(spec.to[k],k,'to');
+  const a={x:from.x+sa.radius*Math.cos(sa.angle),y:from.y+sa.radius*Math.sin(sa.angle)};
+  const b={x:to.x+sb.radius*Math.cos(sb.angle),y:to.y+sb.radius*Math.sin(sb.angle)};
+  // Exact endpoints are preserved; no staggering at the beginning or end.
+  const u=ease(Math.max(0,Math.min(1,progress)));
+  const p=interpolate(a,b,u);
+  p.y-=18*Math.sin(Math.PI*u);
+  destinations.push(p);
+  if(enabled){
+   const g=node('g',{'data-electron-id':String(k)});g.append(node('circle',{cx:p.x,cy:p.y,r:10,fill:'#facc15',stroke:'#946200','stroke-width':1.5}));
+   g.append(node('text',{x:p.x,y:p.y+4,'text-anchor':'middle','font-size':12,'font-weight':'bold',fill:'#3d3100'},'e⁻'));svg.append(g);
+  }
+  markers.push(['start',spec.from[k],from],['end',spec.to[k],to]);
+ }
+ avoidElectronsOnOxidationLabels();
+}
+function avoidElectronsOnOxidationLabels(){
+ if(!$('showOx').checked||!$('showElectrons').checked)return;
+ const labels=[],electrons=[];
+ const attr=(e,k)=>Number(e.getAttribute?e.getAttribute(k):e.attrs[k]);
+ function visit(list){for(let i=0;i<list.length;i++){
+  const el=list[i],tag=el.tagName||el.tag,next=list[i+1];
+  if((tag==='circle'||tag==='rect')&&next&&(next.tagName||next.tag)==='text'){
+   const fill=el.getAttribute?el.getAttribute('fill'):el.attrs.fill;
+   const p={circle:el,text:next,x:tag==='rect'?attr(el,'x')+attr(el,'width')/2:attr(el,'cx'),y:tag==='rect'?attr(el,'y')+attr(el,'height')/2:attr(el,'cy')};
+   if(fill==='#fff5d6')labels.push(p);
+   if(next.textContent==='e⁻')electrons.push(p);
+  }
+  if(el.children)visit(Array.from(el.children));
+ }}visit(Array.from(svg.children));
+ const placed=[];
+ for(const e of electrons){
+  const initial={x:e.x,y:e.y};let best=null;
+  for(let ring=0;ring<=8;ring++){
+   const radius=ring*7,steps=ring===0?1:24;
+   for(let j=0;j<steps;j++){
+    const angle=2*Math.PI*j/steps,x=initial.x+radius*Math.cos(angle),y=initial.y+radius*Math.sin(angle);
+    if(x<13||x>887||y<13||y>340)continue;
+    const safeLabel=labels.every(p=>Math.hypot(x-p.x,y-p.y)>=24);
+    const safeElectron=placed.every(p=>Math.hypot(x-p.x,y-p.y)>=22);
+    if(safeLabel&&safeElectron){best={x,y};break}
+   }
+   if(best)break;
+  }
+  if(!best)best=initial;
+  e.circle.setAttribute('cx',best.x);e.circle.setAttribute('cy',best.y);
+  e.text.setAttribute('x',best.x);e.text.setAttribute('y',best.y+4);
+  placed.push(best);
+ }
+}
+function syncExplanationVisibility(){const shown=$('explanationBtn').getAttribute('aria-expanded')==='true';$('modelExplanation').hidden=!shown;}
+function organizeModelText(){
+ const drawing=$('drawing'),out=$('modelAnnotations');
+ if(!drawing||!out)return;
+ const notes=[];
+ // Only top-level explanatory text is moved. Atom symbols belong to their models.
+ for(const el of Array.from(drawing.children)){
+  if(el.tagName.toLowerCase()!=='text')continue;
+  const x=Number(el.getAttribute('x')),y=Number(el.getAttribute('y'));
+  if(y===35&&(x===220||x===680))continue;
+  const message=(el.textContent||'').trim();
+  if(!message)continue;
+  // Never remove chemical symbols, ion symbols, electron markers or oxidation values.
+  if(/^(?:H⁺|Fe²⁺|Fe³⁺|Cu²⁺|Mn²⁺|Cr³⁺|Al|Cu|Fe|Mn|Cr|C|O|H|S|e⁻|[+−-]?\d+)$/.test(message))continue;
+  notes.push(message);el.remove();
+ }
+ out.replaceChildren();
+ for(const message of [...new Set(notes)]){
+  const p=document.createElement('p');p.className='model-annotation';p.textContent=message;out.append(p);
+ }
+}
+function stop(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ 実行'}
+function tick(now){if(!playing)return;let dt=Math.min(80,now-last);last=now;progress=Math.min(1,progress+dt/4200*speed);draw();if(progress>=1){stop();return}raf=requestAnimationFrame(tick)}
+function play(){if(playing){stop();return}if(progress>=1)progress=0;playing=true;last=performance.now();$('play').textContent='Ⅱ 一時停止';raf=requestAnimationFrame(tick)}
+function select(i){stop();idx=i;progress=0;$('view').value=reactions[i].view;document.querySelectorAll('#tabs button').forEach((b,j)=>b.classList.toggle('active',i===j));$('question').textContent=reactions[i].question;$('answer').textContent=reactions[i].answer;$('answer').hidden=true;$('answerBtn').textContent='答えを表示';$('modelExplanation').hidden=true;$('explanationBtn').textContent='説明文を表示';$('explanationBtn').setAttribute('aria-expanded','false');draw()}
+reactions.forEach((r,i)=>{let b=document.createElement('button');b.type='button';b.textContent=r.name;b.addEventListener('click',()=>select(i));$('tabs').append(b)});
+$('play').addEventListener('click',play);$('next').addEventListener('click',()=>{stop();progress=Math.min(1,progress+.25);draw()});$('back').addEventListener('click',()=>{stop();progress=Math.max(0,progress-.25);draw()});$('reset').addEventListener('click',()=>{stop();progress=0;draw()});$('view').addEventListener('change',draw);$('showEquation').addEventListener('change',syncVisibility);$('showElectrons').addEventListener('change',draw);$('showOx').addEventListener('change',draw);$('explanationBtn').addEventListener('click',()=>{const show=$('modelExplanation').hidden;$('modelExplanation').hidden=!show;$('explanationBtn').textContent=show?'説明文を隠す':'説明文を表示';$('explanationBtn').setAttribute('aria-expanded',String(show));});
+$('answerBtn').addEventListener('click',()=>{const reveal=$('answer').hidden;$('answer').hidden=!reveal;$('answerBtn').textContent=reveal?'答えを隠す':'答えを表示'});
+select(0);
+</script></html>
